@@ -1,5 +1,21 @@
+# Compiled C++ binaries & build artifacts
 *.exe
+*.o
+*.obj
+*.out
 tempCodeRunnerFile.cpp
+
+# Duplicate nested folder & caches
 Smart study OS/
 node_modules/
+.vercel/
+
+# Secrets & environment variables
 .env
+.env.*
+*.pem
+*.key
+
+# OS metadata
+.DS_Store
+Thumbs.db
