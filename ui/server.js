@@ -276,7 +276,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => {
+const HOST = process.env.HOST || '127.0.0.1';
+
+server.listen(PORT, HOST, () => {
   console.log('==============================================');
   console.log('   SMART STUDY OS — WEB COMMAND CENTER');
   console.log(`   URL:   http://localhost:${PORT}`);
