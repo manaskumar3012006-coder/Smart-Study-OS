@@ -5,78 +5,128 @@
 #include <fstream>
 #include <vector>
 #include <iomanip>
+#include <string>
 
 #include "Task.h"
 
 using namespace std;
 
+class Persistence {
 
-// Save Tasks into File
-void saveTasks(vector<Task>& tasks) {
+private:
 
-    ofstream file("tasks.txt");
+    string fileName;
 
-    if (!file.is_open()) {
-        cout << "\nError: Unable to save tasks!\n";
-        return;
+public:
+
+    // Constructor
+    Persistence() {
+        fileName = "tasks.txt";
     }
 
-    for (const Task& t : tasks) {
-
-        file << t.id << "\n";
-
-        file << quoted(t.title) << "\n";
-        file << quoted(t.subject) << "\n";
-        file << quoted(t.deadline) << "\n";
-
-        file << t.priority << "\n";
-        file << t.duration << "\n";
-        file << t.completed << "\n";
+    // Parameterized Constructor
+    Persistence(string fileName) {
+        this->fileName = fileName;
     }
 
-    file.close();
-}
+    // Save Tasks into File
+    void saveTasks(const vector<Task>& tasks) {
 
+        ofstream file(fileName);
 
-// Load Tasks from File
-void loadTasks(vector<Task>& tasks, int& nextId) {
-
-    ifstream file("tasks.txt");
-
-    if (!file.is_open()) {
-        cout << "\nNo Previous Data Found. Starting Fresh!\n";
-        return;
-    }
-
-    Task t;
-
-    int maxId = 0;
-
-    while (file >> t.id) {
-
-        if (!(file >> quoted(t.title)
-                  >> quoted(t.subject)
-                  >> quoted(t.deadline)
-                  >> t.priority
-                  >> t.duration
-                  >> t.completed)) {
-
-            cout << "\nWarning: Invalid data found in file!\n";
-            break;
+        if (!file.is_open()) {
+            cout << "\nError: Unable to save tasks!\n";
+            return;
         }
 
-        tasks.push_back(t);
+        for (const Task& t : tasks) {
 
-        if (t.id > maxId) {
-            maxId = t.id;
+            file << t.getId() << "\n";
+
+            file << quoted(t.getTitle()) << "\n";
+            file << quoted(t.getSubject()) << "\n";
+            file << quoted(t.getDeadline()) << "\n";
+
+            file << t.getPriority() << "\n";
+            file << t.getDuration() << "\n";
+            file << t.isCompleted() << "\n";
         }
+
+        file.close();
     }
 
-    nextId = maxId + 1;
+    // Load Tasks from File
+    void loadTasks(vector<Task>& tasks, int& nextId) {
 
-    file.close();
+        ifstream file(fileName);
 
-    cout << "\nPrevious Tasks Loaded Successfully!\n";
-}
+        if (!file.is_open()) {
+            cout << "\nNo Previous Data Found. Starting Fresh!\n";
+            return;
+        }
+
+        int id;
+        int priority;
+        int duration;
+        bool completed;
+
+        string title;
+        string subject;
+        string deadline;
+
+        int maxId = 0;
+
+        while (file >> id) {
+
+            if (!(file >> quoted(title)
+                      >> quoted(subject)
+                      >> quoted(deadline)
+                      >> priority
+                      >> duration
+                      >> completed)) {
+
+                cout << "\nWarning: Invalid data found in file!\n";
+                break;
+            }
+
+            // Create Task object using parameterized constructor
+            Task t(
+                id,
+                title,
+                subject,
+                deadline,
+                priority,
+                duration,
+                completed
+            );
+
+            tasks.push_back(t);
+
+            if (id > maxId) {
+                maxId = id;
+            }
+        }
+
+        nextId = maxId + 1;
+
+        file.close();
+
+        cout << "\nPrevious Tasks Loaded Successfully!\n";
+    }
+
+    // Get File Name
+    string getFileName() const {
+        return fileName;
+    }
+
+    // Change File Name
+    void setFileName(string fileName) {
+        this->fileName = fileName;
+    }
+
+    // Destructor
+    ~Persistence() {}
+
+};
 
 #endif

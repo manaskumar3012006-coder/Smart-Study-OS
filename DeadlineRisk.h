@@ -6,100 +6,265 @@
 #include <string>
 #include <ctime>
 #include <iomanip>
+#include <sstream>
 
 #include "Task.h"
 
 using namespace std;
 
+class DeadlineRisk {
 
-// Convert date into time format
-time_t convertDate(string date) {
+private:
 
-    int year, month, day;
+    // Convert deadline into actual time
+    bool convertDeadline(const string& deadline, time_t& result) const {
 
-    sscanf(date.c_str(), "%d-%d-%d",
-           &year, &month, &day);
+        tm dateInfo = {};
+        istringstream input(deadline);
 
-    tm dateInfo = {};
+        input >> get_time(&dateInfo, "%Y-%m-%d %H:%M");
 
-    dateInfo.tm_year = year - 1900;
-    dateInfo.tm_mon = month - 1;
-    dateInfo.tm_mday = day;
+        if (input.fail()) {
 
-    dateInfo.tm_hour = 12;
+            input.clear();
+            input.str(deadline);
 
-    return mktime(&dateInfo);
-}
+            dateInfo = {};
 
+            input >> get_time(&dateInfo, "%Y-%m-%d");
 
-// Calculate days remaining
-int daysRemaining(string deadline) {
+            if (input.fail())
+                return false;
 
-    time_t currentTime = time(nullptr);
-
-    time_t deadlineTime = convertDate(deadline);
-
-    double seconds = difftime(deadlineTime, currentTime);
-
-    return static_cast<int>(seconds / (60 * 60 * 24));
-}
-
-
-// Display Deadline Risk
-void deadlineRiskDetector(vector<Task>& tasks) {
-
-    if (tasks.empty()) {
-
-        cout << "\nNo Tasks Available!\n";
-        return;
-    }
-
-    cout << "\n====== INTELLIGENT DEADLINE RISK REPORT ======\n";
-
-    for (const Task& t : tasks) {
-
-        cout << "\nTask: " << t.title;
-
-        cout << "\nDeadline: " << t.deadline;
-
-        if (t.completed) {
-
-            cout << "\nStatus: COMPLETED";
+            dateInfo.tm_hour = 23;
+            dateInfo.tm_min = 59;
         }
 
-        else {
+        input >> ws;
 
-            int days = daysRemaining(t.deadline);
+        if (!input.eof())
+            return false;
 
-            if (days < 0) {
+        dateInfo.tm_sec = 0;
 
-                cout << "\nRisk: OVERDUE";
-                cout << "\nAction: Complete this task as soon as possible!";
+        int year = dateInfo.tm_year;
+        int month = dateInfo.tm_mon;
+        int day = dateInfo.tm_mday;
+        int hour = dateInfo.tm_hour;
+        int minute = dateInfo.tm_min;
+
+        dateInfo.tm_isdst = -1;
+
+        result = mktime(&dateInfo);
+
+        if (result == static_cast<time_t>(-1))
+            return false;
+
+        tm* checked = localtime(&result);
+
+        if (checked == nullptr)
+            return false;
+
+        return checked->tm_year == year &&
+               checked->tm_mon == month &&
+               checked->tm_mday == day &&
+               checked->tm_hour == hour &&
+               checked->tm_min == minute;
+    }
+
+public:
+
+    // Constructor
+    DeadlineRisk() {}
+
+    // Check valid deadline
+    bool isValidDeadline(const string& deadline) const {
+
+        time_t temp;
+
+        return convertDeadline(deadline, temp);
+    }
+
+    // Calculate remaining seconds
+    double secondsRemaining(const string& deadline) const {
+
+        time_t deadlineTime;
+
+        if (!convertDeadline(deadline, deadlineTime))
+            return -1;
+
+        time_t currentTime = time(nullptr);
+
+        return difftime(deadlineTime, currentTime);
+    }
+
+    // Calculate remaining days
+    int daysRemaining(const string& deadline) {
+
+        double seconds = secondsRemaining(deadline);
+
+        if (seconds < 0)
+            return -1;
+
+        return static_cast<int>(
+            seconds / (24.0 * 60 * 60)
+        );
+    }
+
+    // Automatically calculate priority
+    // 1 = Low
+    // 2 = Medium
+    // 3 = High
+    // 4 = Critical
+
+    int calculatePriority(const string& deadline) {
+
+        double remaining = secondsRemaining(deadline);
+
+        if (remaining <= 0)
+            return 4;
+
+        if (remaining <= 24.0 * 60 * 60)
+            return 4;
+
+        if (remaining <= 72.0 * 60 * 60)
+            return 3;
+
+        if (remaining <= 168.0 * 60 * 60)
+            return 2;
+
+        return 1;
+    }
+
+    // Convert priority number into name
+    string priorityName(int priority) const {
+
+        switch (priority) {
+
+            case 4:
+                return "Critical";
+
+            case 3:
+                return "High";
+
+            case 2:
+                return "Medium";
+
+            default:
+                return "Low";
+        }
+    }
+
+    // Update all pending task priorities
+    bool updateAllPriorities(vector<Task>& tasks) {
+
+        bool changed = false;
+
+        for (Task& task : tasks) {
+
+            if (!task.isCompleted() &&
+                isValidDeadline(task.getDeadline())) {
+
+                int newPriority =
+                    calculatePriority(task.getDeadline());
+
+                if (task.getPriority() != newPriority) {
+
+                    task.setPriority(newPriority);
+
+                    changed = true;
+                }
             }
+        }
 
-            else if (days <= 1) {
+        return changed;
+    }
 
-                cout << "\nRisk: CRITICAL";
-                cout << "\nAction: Give this task immediate attention!";
-            }
+    // Display deadline risk report
+    void deadlineRiskDetector(vector<Task>& tasks) {
 
-            else if (days <= 3) {
+        if (tasks.empty()) {
 
-                cout << "\nRisk: UPCOMING";
-                cout << "\nAction: Plan your study time carefully!";
+            cout << "\nNo Tasks Available!\n";
+
+            return;
+        }
+
+        cout << "\n====== INTELLIGENT DEADLINE RISK REPORT ======\n";
+
+        for (const Task& task : tasks) {
+
+            cout << "\nTask: " << task.getTitle();
+
+            cout << "\nDeadline: " << task.getDeadline();
+
+            if (task.isCompleted()) {
+
+                cout << "\nStatus: COMPLETED";
             }
 
             else {
 
-                cout << "\nRisk: SAFE";
-                cout << "\nAction: You have sufficient time!";
+                double remaining =
+                    secondsRemaining(task.getDeadline());
+
+                if (remaining < 0) {
+
+                    cout << "\nRisk: OVERDUE";
+
+                    cout << "\nAction: Complete this task as soon as possible!";
+                }
+
+                else if (remaining <= 24.0 * 60 * 60) {
+
+                    cout << "\nRisk: CRITICAL";
+
+                    cout << "\nAction: Give this task immediate attention!";
+                }
+
+                else if (remaining <= 72.0 * 60 * 60) {
+
+                    cout << "\nRisk: HIGH";
+
+                    cout << "\nAction: Prioritise this task!";
+                }
+
+                else if (remaining <= 168.0 * 60 * 60) {
+
+                    cout << "\nRisk: MEDIUM";
+
+                    cout << "\nAction: Plan your study time carefully!";
+                }
+
+                else {
+
+                    cout << "\nRisk: LOW";
+
+                    cout << "\nAction: You have sufficient time!";
+                }
+
+                if (remaining >= 0) {
+
+                    long long totalMinutes =
+                        static_cast<long long>(remaining / 60);
+
+                    cout << "\nTime Remaining: "
+                         << totalMinutes / 1440 << " days, "
+                         << (totalMinutes % 1440) / 60 << " hours, "
+                         << totalMinutes % 60 << " minutes";
+                }
+
+                cout << "\nPriority: "
+                     << priorityName(task.getPriority());
             }
 
-            cout << "\nDays Remaining: " << days;
+            cout << "\n------------------------------------\n";
         }
-
-        cout << "\n------------------------------------\n";
     }
-}
+
+    // Destructor
+    ~DeadlineRisk() {}
+
+};
 
 #endif

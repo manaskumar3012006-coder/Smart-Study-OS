@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Study OS — Academic Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient Background Mesh -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="7" fill="url(#brandGrad)" />
+            <path d="M9.5 17.5L14 8.5L18.5 17.5" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M11 15H17" stroke="#fff" stroke-width="2" stroke-linecap="round" />
+            <circle cx="19.5" cy="8.5" r="2.2" fill="#34D399" />
+            <defs>
+              <linearGradient id="brandGrad" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#6366F1" />
+                <stop offset="1" stop-color="#8B5CF6" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Smart Study OS</span>
+          <span class="brand-sub">Academic Command Center</span>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Workspace</div>
+        <button class="nav-item active" data-view="overview">
+          <span class="nav-icon" data-icon="grid"></span>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-view="tasks">
+          <span class="nav-icon" data-icon="tasks"></span>
+          <span>All Tasks</span>
+          <span class="nav-badge" id="badgeTasks">0</span>
+        </button>
+        <button class="nav-item" data-view="planner">
+          <span class="nav-icon" data-icon="calendar"></span>
+          <span>Study Planner</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Intelligence</div>
+        <button class="nav-item" data-view="radar">
+          <span class="nav-icon" data-icon="radar"></span>
+          <span>Crisis Radar</span>
+          <span class="nav-badge danger hidden" id="badgeRadar">0</span>
+        </button>
+        <button class="nav-item" data-view="risk">
+          <span class="nav-icon" data-icon="shield"></span>
+          <span>Deadline Risk</span>
+        </button>
+        <button class="nav-item" data-view="analytics">
+          <span class="nav-icon" data-icon="chart"></span>
+          <span>Analytics</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">OOPs Concepts</div>
+        <button class="nav-item" data-view="oops">
+          <span class="nav-icon" data-icon="layers"></span>
+          <span>OOP Architecture</span>
+          <span class="nav-badge accent">9</span>
+        </button>
+        <button class="nav-item" data-view="classes">
+          <span class="nav-icon" data-icon="heap"></span>
+          <span>Class & Objects</span>
+          <span class="nav-badge" id="badgeClasses">12</span>
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sync-card">
+          <div class="sync-row">
+            <span class="live-dot" id="syncDot"></span>
+            <span class="sync-title">tasks.txt Synced</span>
+            <button class="icon-btn tiny" id="btnViewRaw" title="Inspect raw tasks.txt">
+              <span data-icon="list"></span>
+            </button>
+            <button class="icon-btn tiny" id="btnReload" title="Reload tasks.txt">
+              <span data-icon="refresh"></span>
+            </button>
+          </div>
+          <div class="sync-meta" id="syncMeta">Ready • C++ compatible format</div>
+        </div>
+        <div class="shortcut-hint">
+          <span><kbd>Ctrl</kbd>+<kbd>K</kbd> Search</span>
+          <span><kbd>N</kbd> New</span>
+          <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <!-- Top Command Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-btn" id="btnMobileMenu" aria-label="Toggle Menu">
+            <span data-icon="menu"></span>
+          </button>
+          <div class="page-heading">
+            <h1 id="pageTitle">Overview</h1>
+            <span class="page-subtitle" id="pageSubtitle">Live academic intelligence & task orchestration</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="global-search" id="globalSearchWrap">
+            <span class="search-icon" data-icon="search"></span>
+            <input type="text" id="globalSearchInput" placeholder="Search tasks or subjects..." autocomplete="off" />
+            <kbd class="search-kbd">Ctrl K</kbd>
+          </div>
+
+          <div class="history-controls" role="group" aria-label="Undo and Redo">
+            <button class="btn-ghost icon-label" id="btnUndo" title="Undo (Ctrl+Z)" disabled>
+              <span data-icon="undo"></span>
+              <span class="stack-count" id="undoCount">0</span>
+            </button>
+            <div class="v-divider"></div>
+            <button class="btn-ghost icon-label" id="btnRedo" title="Redo (Ctrl+Y)" disabled>
+              <span data-icon="redo"></span>
+              <span class="stack-count" id="redoCount">0</span>
+            </button>
+          </div>
+
+          <button class="icon-btn" id="btnTheme" title="Toggle Dark / Light Theme" aria-label="Toggle Theme">
+            <span id="themeIcon" data-icon="sun"></span>
+          </button>
+
+          <button class="btn-primary" id="btnAddTask">
+            <span data-icon="plus"></span>
+            <span>Add Task</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic View Container -->
+      <main class="content" id="mainContent">
+        <div class="loading-shell">
+          <div class="spinner"></div>
+          <span>Connecting to Smart Study OS...</span>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add / Edit Task Modal -->
+  <div class="modal-backdrop hidden" id="taskModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="taskModalTitle">Add New Task</h2>
+          <p class="modal-sub">Priority is auto-calculated from deadline urgency</p>
+        </div>
+        <button class="icon-btn" id="btnCloseTaskModal" aria-label="Close">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+
+      <form id="taskForm" class="modal-body" novalidate>
+        <input type="hidden" id="fieldTaskId" />
+
+        <div class="form-field">
+          <label for="fieldTitle">Task Title</label>
+          <input type="text" id="fieldTitle" placeholder="e.g. DSA Graph Assignment" required maxlength="120" />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="fieldSubject">Subject</label>
+            <input type="text" id="fieldSubject" placeholder="e.g. DSA, Maths, SE" list="subjectSuggestions" required maxlength="60" />
+            <datalist id="subjectSuggestions"></datalist>
+          </div>
+          <div class="form-field">
+            <label for="fieldDuration">Study Duration (Hours)</label>
+            <input type="number" id="fieldDuration" min="1" max="100" step="1" value="2" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="fieldDate">Deadline Date</label>
+            <input type="date" id="fieldDate" required />
+          </div>
+          <div class="form-field">
+            <label for="fieldTime">Time <span class="label-opt">(24-hr, optional)</span></label>
+            <input type="time" id="fieldTime" />
+          </div>
+        </div>
+
+        <div class="preset-row">
+          <span class="preset-label">Quick pick:</span>
+          <button type="button" class="chip chip-sm" data-preset="0">Today</button>
+          <button type="button" class="chip chip-sm" data-preset="1">Tomorrow</button>
+          <button type="button" class="chip chip-sm" data-preset="3">+3 Days</button>
+          <button type="button" class="chip chip-sm" data-preset="7">+1 Week</button>
+        </div>
+
+        <label class="status-toggle-row hidden" id="fieldCompletedWrap">
+          <input type="checkbox" id="fieldCompleted" />
+          <span>Mark this task as Completed</span>
+        </label>
+
+        <!-- Live Auto-Priority Preview -->
+        <div class="priority-preview" id="priorityPreview">
+          <div class="pp-left">
+            <span class="pp-eyebrow">AUTO-ASSIGNED PRIORITY</span>
+            <div class="pp-value" id="ppValue">Select a deadline to preview</div>
+          </div>
+          <span class="pill" id="ppBadge">—</span>
+        </div>
+
+        <div class="form-error hidden" id="taskFormError"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="btnCancelTask">Cancel</button>
+          <button type="submit" class="btn-primary" id="btnSubmitTask">
+            <span data-icon="check"></span>
+            <span id="btnSubmitTaskLabel">Save Task</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div class="modal-backdrop hidden" id="confirmModalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <div>
+          <h2>Delete Task?</h2>
+          <p class="modal-sub">You can always restore it with Undo (Ctrl+Z)</p>
+        </div>
+        <button class="icon-btn" id="btnCloseConfirm" aria-label="Close">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="confirm-target" id="confirmTaskName">Task Name</div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="btnCancelConfirm">Cancel</button>
+          <button type="button" class="btn-danger" id="btnConfirmDelete">
+            <span data-icon="trash"></span>
+            <span>Delete Task</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Raw tasks.txt Viewer Modal -->
+  <div class="modal-backdrop hidden" id="rawModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="rawModalTitle">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-header">
+        <div>
+          <h2 id="rawModalTitle">Live tasks.txt (C++ Format)</h2>
+          <p class="modal-sub" id="rawModalPath">Exact std::quoted 7-line-per-task storage synced with SmartStudyOS.exe</p>
+        </div>
+        <button class="icon-btn" id="btnCloseRaw" aria-label="Close">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <pre class="raw-code-box" id="rawTasksContent">Loading...</pre>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="btnCopyRaw">Copy Contents</button>
+          <button type="button" class="btn-primary" id="btnDoneRaw">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

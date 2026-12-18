@@ -3,6 +3,7 @@
 #include <string>
 #include <limits>
 #include <algorithm>
+#include <cctype>
 
 #include "Task.h"
 #include "PriorityQueue.h"
@@ -14,125 +15,328 @@
 #include "StudyPlanner.h"
 #include "Analytics.h"
 #include "Persistence.h"
+#include "AcademicCrisisRadar.h"
 
 using namespace std;
 
-// Global Variables
+
+// ==========================================
+// GLOBAL OBJECTS AND VARIABLES
+// ==========================================
+
 vector<Task> tasks;
+
 int nextId = 1;
 
 CustomStack<vector<Task>> undoStack;
 CustomStack<vector<Task>> redoStack;
 
+DeadlineRisk deadlineRisk;
+StudyPlanner studyPlanner;
+Sorting sorting;
+Analytics analytics;
+Persistence persistence;
+AcademicCrisisRadar radar;
 
-// Save Current State for Undo
+
+// ==========================================
+// HELPER FUNCTIONS
+// ==========================================
+
+// Save current state for Undo
 void saveState() {
+
     undoStack.push(tasks);
+
     redoStack.clear();
 }
 
 
-// 1. Add New Task
+// Convert string to lowercase
+string toLowerCase(string str) {
+
+    transform(
+        str.begin(),
+        str.end(),
+        str.begin(),
+        [](unsigned char c) {
+            return static_cast<char>(tolower(c));
+        }
+    );
+
+    return str;
+}
+
+
+// Display task details
+void displayTask(const Task& t) {
+
+    cout << "\nTitle: " << t.getTitle();
+
+    cout << "\nSubject: " << t.getSubject();
+
+    cout << "\nDeadline: " << t.getDeadline();
+
+    cout << "\nPriority: "
+         << deadlineRisk.priorityName(t.getPriority());
+
+    cout << "\nDuration: "
+         << t.getDuration() << " Hours";
+
+    cout << "\nStatus: "
+         << (t.isCompleted() ? "Completed" : "Pending");
+
+    cout << "\n-----------------------------";
+}
+
+
+// ==========================================
+// SELECT TASK WITHOUT ID
+// ==========================================
+
+int selectTaskByName() {
+
+    if (tasks.empty()) {
+
+        cout << "\nNo Tasks Available!\n";
+
+        return -1;
+    }
+
+    string input;
+
+    cout << "\nEnter Subject Name or Task Title: ";
+
+    cin.ignore(
+        numeric_limits<streamsize>::max(),
+        '\n'
+    );
+
+    getline(cin, input);
+
+    input = toLowerCase(input);
+
+    if (input.empty()) {
+
+        cout << "\nInput cannot be empty!\n";
+
+        return -1;
+    }
+
+    vector<int> matches;
+
+    // Find matching tasks
+    for (int i = 0; i < static_cast<int>(tasks.size()); i++) {
+
+        string title = toLowerCase(tasks[i].getTitle());
+
+        string subject = toLowerCase(tasks[i].getSubject());
+
+        if (title.find(input) != string::npos ||
+            subject.find(input) != string::npos) {
+
+            matches.push_back(i);
+        }
+    }
+
+    if (matches.empty()) {
+
+        cout << "\nNo Matching Task Found!\n";
+
+        return -1;
+    }
+
+    // Only one matching task
+    if (matches.size() == 1) {
+
+        return matches[0];
+    }
+
+    // Multiple matching tasks
+    cout << "\nMultiple Tasks Found:\n";
+
+    for (int index : matches) {
+
+        displayTask(tasks[index]);
+    }
+
+    string exactTitle;
+
+    cout << "\n\nEnter Exact Task Title: ";
+
+    getline(cin, exactTitle);
+
+    exactTitle = toLowerCase(exactTitle);
+
+    vector<int> titleMatches;
+
+    for (int index : matches) {
+
+        if (toLowerCase(tasks[index].getTitle()) == exactTitle) {
+
+            titleMatches.push_back(index);
+        }
+    }
+
+    if (titleMatches.empty()) {
+
+        cout << "\nTask Not Found!\n";
+
+        return -1;
+    }
+
+    if (titleMatches.size() == 1) {
+
+        return titleMatches[0];
+    }
+
+    // Same title exists more than once
+    cout << "\nSame Task Title Found More Than Once.\n";
+
+    string deadline;
+
+    cout << "\nEnter Exact Deadline (YYYY-MM-DD HH:MM): ";
+
+    getline(cin, deadline);
+
+    for (int index : titleMatches) {
+
+        if (tasks[index].getDeadline() == deadline) {
+
+            return index;
+        }
+    }
+
+    cout << "\nMatching Task Not Found!\n";
+
+    return -1;
+}
+
+
+// ==========================================
+// 1. ADD NEW TASK
+// ==========================================
+
 void addTask() {
 
     Task t;
 
-    t.id = nextId++;
+    t.setId(nextId++);
 
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    cin.ignore(
+        numeric_limits<streamsize>::max(),
+        '\n'
+    );
+
+    string title;
+    string subject;
+    string deadline;
+
+    int duration;
 
     cout << "\nEnter Task Title: ";
-    getline(cin, t.title);
+
+    getline(cin, title);
 
     cout << "Enter Subject: ";
-    getline(cin, t.subject);
 
-    cout << "Enter Deadline (YYYY-MM-DD): ";
-    getline(cin, t.deadline);
+    getline(cin, subject);
 
-    cout << "\nSelect Priority:";
-    cout << "\n1. Low";
-    cout << "\n2. Medium";
-    cout << "\n3. High";
+    cout << "Enter Deadline (YYYY-MM-DD HH:MM, 24-hour format): ";
 
-    cout << "\nEnter Priority: ";
-    cin >> t.priority;
+    getline(cin, deadline);
 
-    while (t.priority < 1 || t.priority > 3) {
-        cout << "Invalid Priority! Enter 1, 2 or 3: ";
-        cin >> t.priority;
+    while (!deadlineRisk.isValidDeadline(deadline)) {
+
+        cout << "\nInvalid date/time! Example: 2026-12-20 18:30\n";
+
+        cout << "Enter Deadline (YYYY-MM-DD HH:MM): ";
+
+        getline(cin, deadline);
     }
+
+    // Automatically calculate priority
+    int priority = deadlineRisk.calculatePriority(deadline);
+
+    t.setTitle(title);
+
+    t.setSubject(subject);
+
+    t.setDeadline(deadline);
+
+    t.setPriority(priority);
+
+    cout << "\nAutomatically Assigned Priority: "
+         << deadlineRisk.priorityName(priority) << "\n";
 
     cout << "Enter Study Duration (Hours): ";
-    cin >> t.duration;
 
-    while (t.duration <= 0) {
+    cin >> duration;
+
+    while (cin.fail() || duration <= 0) {
+
+        cin.clear();
+
+        cin.ignore(
+            numeric_limits<streamsize>::max(),
+            '\n'
+        );
+
         cout << "Enter a valid duration: ";
-        cin >> t.duration;
+
+        cin >> duration;
     }
 
-    t.completed = false;
+    t.setDuration(duration);
+
+    t.setCompleted(false);
 
     saveState();
 
     tasks.push_back(t);
 
-    saveTasks(tasks);
+    persistence.saveTasks(tasks);
 
-    cout << "\nTask Added Successfully!";
-    cout << "\nGenerated Task ID: " << t.id << "\n";
+    cout << "\nTask Added Successfully!\n";
 }
 
 
-// 2. View All Tasks
+// ==========================================
+// 2. VIEW ALL TASKS
+// ==========================================
+
 void viewTasks() {
 
     cout << "\n========== ALL TASKS ==========\n";
 
     if (tasks.empty()) {
+
         cout << "\nNo Tasks Available!\n";
+
         return;
     }
 
     for (const Task& t : tasks) {
 
-        cout << "\nTask ID: " << t.id;
-        cout << "\nTitle: " << t.title;
-        cout << "\nSubject: " << t.subject;
-        cout << "\nDeadline: " << t.deadline;
-
-        cout << "\nPriority: ";
-
-        if (t.priority == 3)
-            cout << "High";
-        else if (t.priority == 2)
-            cout << "Medium";
-        else
-            cout << "Low";
-
-        cout << "\nDuration: " << t.duration << " Hours";
-
-        cout << "\nStatus: ";
-
-        if (t.completed)
-            cout << "Completed";
-        else
-            cout << "Pending";
-
-        cout << "\n-----------------------------";
+        displayTask(t);
     }
 
     cout << "\n";
 }
 
 
-// 3. Smart Priority Recommendation
+// ==========================================
+// 3. SMART PRIORITY RECOMMENDATION
+// ==========================================
+
 void showSmartPriority() {
 
     cout << "\n========== SMART PRIORITY ==========\n";
 
     if (tasks.empty()) {
+
         cout << "\nNo Tasks Available!\n";
+
         return;
     }
 
@@ -140,13 +344,16 @@ void showSmartPriority() {
 
     for (const Task& t : tasks) {
 
-        if (!t.completed) {
+        if (!t.isCompleted()) {
+
             pq.push(t);
         }
     }
 
     if (pq.empty()) {
+
         cout << "\nAll Tasks Are Completed!\n";
+
         return;
     }
 
@@ -157,89 +364,104 @@ void showSmartPriority() {
     while (!pq.empty()) {
 
         Task t = pq.top();
+
         pq.pop();
 
         cout << "\nRank: " << rank++;
-        cout << "\nTask: " << t.title;
-        cout << "\nSubject: " << t.subject;
 
-        cout << "\nPriority: ";
-
-        if (t.priority == 3)
-            cout << "High";
-        else if (t.priority == 2)
-            cout << "Medium";
-        else
-            cout << "Low";
-
-        cout << "\nDeadline: " << t.deadline;
-        cout << "\n-----------------------------";
+        displayTask(t);
     }
 
     cout << "\n";
 }
 
 
-// 4. Mark Task Completed
+// ==========================================
+// 4. MARK TASK COMPLETED
+// ==========================================
+
 void markCompleted() {
 
-    int id;
+    cout << "\n========== COMPLETE TASK ==========\n";
 
-    cout << "\nEnter Task ID to Complete: ";
-    cin >> id;
-
-    int index = linearSearch(tasks, id);
+    int index = selectTaskByName();
 
     if (index == -1) {
-        cout << "\nTask Not Found!\n";
+
         return;
     }
 
-    if (tasks[index].completed) {
+    if (tasks[index].isCompleted()) {
+
         cout << "\nTask Already Completed!\n";
+
         return;
     }
 
     saveState();
 
-    tasks[index].completed = true;
+    tasks[index].markCompleted();
 
-    saveTasks(tasks);
+    persistence.saveTasks(tasks);
 
-    cout << "\nTask Marked as Completed Successfully!\n";
+    cout << "\nTask Completed Successfully!\n";
+
+    cout << "Task: " << tasks[index].getTitle() << "\n";
 }
 
 
-// 5. Delete Task
+// ==========================================
+// 5. DELETE TASK
+// ==========================================
+
 void deleteTask() {
 
-    int id;
+    cout << "\n========== DELETE TASK ==========\n";
 
-    cout << "\nEnter Task ID to Delete: ";
-    cin >> id;
-
-    int index = linearSearch(tasks, id);
+    int index = selectTaskByName();
 
     if (index == -1) {
-        cout << "\nTask Not Found!\n";
+
         return;
     }
 
-    saveState();
+    cout << "\nSelected Task: "
+         << tasks[index].getTitle();
 
-    tasks.erase(tasks.begin() + index);
+    char confirm;
 
-    saveTasks(tasks);
+    cout << "\nAre you sure you want to delete this task? (Y/N): ";
 
-    cout << "\nTask Deleted Successfully!\n";
+    cin >> confirm;
+
+    if (confirm == 'Y' || confirm == 'y') {
+
+        saveState();
+
+        tasks.erase(tasks.begin() + index);
+
+        persistence.saveTasks(tasks);
+
+        cout << "\nTask Deleted Successfully!\n";
+    }
+
+    else {
+
+        cout << "\nDeletion Cancelled!\n";
+    }
 }
 
 
-// 6. Undo Operation
+// ==========================================
+// 6. UNDO OPERATION
+// ==========================================
+
 void undoOperation() {
 
     if (undoStack.empty()) {
+
         cout << "\nNothing to Undo!\n";
+
         return;
     }
 
@@ -247,17 +469,22 @@ void undoOperation() {
 
     tasks = undoStack.pop();
 
-    saveTasks(tasks);
+    persistence.saveTasks(tasks);
 
     cout << "\nUndo Successful!\n";
 }
 
 
-// 7. Redo Operation
+// ==========================================
+// 7. REDO OPERATION
+// ==========================================
+
 void redoOperation() {
 
     if (redoStack.empty()) {
+
         cout << "\nNothing to Redo!\n";
+
         return;
     }
 
@@ -265,19 +492,24 @@ void redoOperation() {
 
     tasks = redoStack.pop();
 
-    saveTasks(tasks);
+    persistence.saveTasks(tasks);
 
     cout << "\nRedo Successful!\n";
 }
 
 
-// 8. Pending Task Queue
+// ==========================================
+// 8. PENDING TASK QUEUE
+// ==========================================
+
 void processPendingTasks() {
 
     cout << "\n========== PENDING TASK QUEUE ==========\n";
 
     if (tasks.empty()) {
+
         cout << "\nNo Tasks Available!\n";
+
         return;
     }
 
@@ -285,13 +517,16 @@ void processPendingTasks() {
 
     for (const Task& t : tasks) {
 
-        if (!t.completed) {
+        if (!t.isCompleted()) {
+
             q.enqueue(t);
         }
     }
 
     if (q.empty()) {
+
         cout << "\nNo Pending Tasks!\n";
+
         return;
     }
 
@@ -304,9 +539,12 @@ void processPendingTasks() {
         Task t = q.front();
 
         cout << "\n" << count++;
-        cout << ". " << t.title;
-        cout << "\nSubject: " << t.subject;
-        cout << "\nDeadline: " << t.deadline;
+
+        cout << ". " << t.getTitle();
+
+        cout << "\nSubject: " << t.getSubject();
+
+        cout << "\nDeadline: " << t.getDeadline();
 
         q.dequeue();
     }
@@ -315,17 +553,22 @@ void processPendingTasks() {
 }
 
 
-// 9. Sort Tasks by Deadline
+// ==========================================
+// 9. SORT TASKS BY DEADLINE
+// ==========================================
+
 void sortTasksByDeadline() {
 
     cout << "\n========== SORT TASKS ==========\n";
 
     if (tasks.empty()) {
+
         cout << "\nNo Tasks Available!\n";
+
         return;
     }
 
-    mergeSort(tasks, 0, tasks.size() - 1);
+    sorting.sortByDeadline(tasks);
 
     cout << "\nTasks Sorted by Deadline Successfully!\n";
 
@@ -333,7 +576,10 @@ void sortTasksByDeadline() {
 }
 
 
-// 10. Search Tasks
+// ==========================================
+// 10. SEARCH TASKS
+// ==========================================
+
 void searchTasks() {
 
     int choice;
@@ -341,178 +587,230 @@ void searchTasks() {
     cout << "\n========== SEARCH TASKS ==========\n";
 
     if (tasks.empty()) {
+
         cout << "\nNo Tasks Available!\n";
+
         return;
     }
 
-    cout << "\n1. Search by Task ID (Linear Search)";
-    cout << "\n2. Search by Task Title (Binary Search)";
-    cout << "\n3. Search by Subject";
+    cout << "\n1. Search by Task Title";
+
+    cout << "\n2. Search by Subject";
+
     cout << "\nEnter Choice: ";
 
     cin >> choice;
 
+    cin.ignore(
+        numeric_limits<streamsize>::max(),
+        '\n'
+    );
+
+    string input;
+
     if (choice == 1) {
 
-        int id;
-
-        cout << "\nEnter Task ID: ";
-        cin >> id;
-
-        int index = linearSearch(tasks, id);
-
-        if (index == -1) {
-            cout << "\nTask Not Found!\n";
-        }
-        else {
-
-            Task t = tasks[index];
-
-            cout << "\nTask Found!";
-            cout << "\nID: " << t.id;
-            cout << "\nTitle: " << t.title;
-            cout << "\nSubject: " << t.subject;
-            cout << "\nDeadline: " << t.deadline;
-            cout << "\n";
-        }
+        cout << "\nEnter Task Title: ";
     }
 
     else if (choice == 2) {
 
-        string title;
-
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-        cout << "\nEnter Task Title: ";
-        getline(cin, title);
-
-        vector<Task> sortedTasks = tasks;
-
-        // Sort temporary copy alphabetically
-        for (int i = 0; i < sortedTasks.size(); i++) {
-
-            for (int j = 0; j < sortedTasks.size() - i - 1; j++) {
-
-                if (sortedTasks[j].title > sortedTasks[j + 1].title) {
-
-                    swap(sortedTasks[j], sortedTasks[j + 1]);
-                }
-            }
-        }
-
-        int index = binarySearch(sortedTasks, title);
-
-        if (index == -1) {
-            cout << "\nTask Not Found!\n";
-        }
-        else {
-
-            Task t = sortedTasks[index];
-
-            cout << "\nTask Found!";
-            cout << "\nID: " << t.id;
-            cout << "\nTitle: " << t.title;
-            cout << "\nSubject: " << t.subject;
-            cout << "\nDeadline: " << t.deadline;
-            cout << "\n";
-        }
-    }
-
-    else if (choice == 3) {
-
-        string subject;
-
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
         cout << "\nEnter Subject Name: ";
-        getline(cin, subject);
-
-        searchBySubject(tasks, subject);
     }
 
     else {
+
         cout << "\nInvalid Search Choice!\n";
+
+        return;
     }
+
+    getline(cin, input);
+
+    input = toLowerCase(input);
+
+    if (input.empty()) {
+
+        cout << "\nSearch Input Cannot Be Empty!\n";
+
+        return;
+    }
+
+    bool found = false;
+
+    for (const Task& t : tasks) {
+
+        string value;
+
+        if (choice == 1) {
+
+            value = toLowerCase(t.getTitle());
+        }
+
+        else {
+
+            value = toLowerCase(t.getSubject());
+        }
+
+        if (value.find(input) != string::npos) {
+
+            cout << "\nTask Found!\n";
+
+            displayTask(t);
+
+            found = true;
+        }
+    }
+
+    if (!found) {
+
+        cout << "\nNo Matching Task Found!\n";
+    }
+
+    cout << "\n";
 }
 
 
-// 11. Deadline Risk Detector
+// ==========================================
+// 11. DEADLINE RISK DETECTOR
+// ==========================================
+
 void showDeadlineRisk() {
 
     cout << "\n========== DEADLINE RISK DETECTOR ==========\n";
 
     if (tasks.empty()) {
+
         cout << "\nNo Tasks Available!\n";
+
         return;
     }
 
-    deadlineRiskDetector(tasks);
+    deadlineRisk.deadlineRiskDetector(tasks);
 
     cout << "\n============================================\n";
 }
 
 
-// 12. Intelligent Study Session Planner
+// ==========================================
+// 12. INTELLIGENT STUDY SESSION PLANNER
+// ==========================================
+
 void showStudyPlanner() {
 
     cout << "\n========== INTELLIGENT STUDY PLANNER ==========\n";
 
     if (tasks.empty()) {
+
         cout << "\nNo Tasks Available!\n";
+
         return;
     }
 
-    createStudyPlan(tasks);
+    studyPlanner.createStudyPlan(tasks);
 
     cout << "\n===============================================\n";
 }
 
 
-// 13. Student Productivity Analytics
+// ==========================================
+// 13. STUDENT PRODUCTIVITY ANALYTICS
+// ==========================================
+
 void showProductivityAnalytics() {
 
     cout << "\n========== STUDENT PRODUCTIVITY ANALYTICS ==========\n";
 
     if (tasks.empty()) {
+
         cout << "\nNo Tasks Available for Analytics!\n";
+
         return;
     }
 
-    showAnalytics(tasks);
+    analytics.showAnalytics(tasks);
 
     cout << "\n====================================================\n";
 }
 
 
+// ==========================================
+// 14. ACADEMIC CRISIS RADAR
+// ==========================================
+
+void showAcademicCrisisRadar() {
+
+    cout << "\n========== ACADEMIC CRISIS RADAR ==========\n";
+
+    if (tasks.empty()) {
+
+        cout << "\nNo Tasks Available!\n";
+
+        return;
+    }
+
+    radar.analyze(tasks);
+
+    cout << "\n===========================================\n";
+}
+
+
+// ==========================================
 // MAIN FUNCTION
+// ==========================================
+
 int main() {
 
-    // Load Previously Saved Tasks
-    loadTasks(tasks, nextId);
+    // Load previously saved tasks
+    persistence.loadTasks(tasks, nextId);
 
-    int choice;
+    int choice = -1;
 
     do {
 
+        // Automatically update pending task priorities
+        deadlineRisk.updateAllPriorities(tasks);
+
+        persistence.saveTasks(tasks);
+
         cout << "\n\n";
+
         cout << "============================================\n";
-        cout << "           SMART STUDY OS                   \n";
-        cout << "   Intelligent Student Productivity Manager \n";
+
+        cout << "              SMART STUDY OS                \n";
+
+        cout << "    Intelligent Student Productivity Manager \n";
+
         cout << "============================================\n";
 
         cout << "\n1. Add New Task";
+
         cout << "\n2. View All Tasks";
+
         cout << "\n3. Smart Priority Recommendation";
+
         cout << "\n4. Mark Task Completed";
+
         cout << "\n5. Delete Task";
+
         cout << "\n6. Undo";
+
         cout << "\n7. Redo";
+
         cout << "\n8. Pending Task Queue";
+
         cout << "\n9. Sort Tasks by Deadline";
+
         cout << "\n10. Search Tasks";
+
         cout << "\n11. Deadline Risk Detector";
+
         cout << "\n12. Intelligent Study Session Planner";
+
         cout << "\n13. Student Productivity Analytics";
+
+        cout << "\n14. Academic Crisis Radar";
+
         cout << "\n0. Exit";
 
         cout << "\n\nEnter Your Choice: ";
@@ -523,9 +821,14 @@ int main() {
 
             cin.clear();
 
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cin.ignore(
+                numeric_limits<streamsize>::max(),
+                '\n'
+            );
 
             cout << "\nInvalid Input! Please Enter a Number.\n";
+
+            choice = -1;
 
             continue;
         }
@@ -533,71 +836,105 @@ int main() {
         switch (choice) {
 
             case 1:
+
                 addTask();
+
                 break;
 
             case 2:
+
                 viewTasks();
+
                 break;
 
             case 3:
+
                 showSmartPriority();
+
                 break;
 
             case 4:
+
                 markCompleted();
+
                 break;
 
             case 5:
+
                 deleteTask();
+
                 break;
 
             case 6:
+
                 undoOperation();
+
                 break;
 
             case 7:
+
                 redoOperation();
+
                 break;
 
             case 8:
+
                 processPendingTasks();
+
                 break;
 
             case 9:
+
                 sortTasksByDeadline();
+
                 break;
 
             case 10:
+
                 searchTasks();
+
                 break;
 
             case 11:
+
                 showDeadlineRisk();
+
                 break;
 
             case 12:
+
                 showStudyPlanner();
+
                 break;
 
             case 13:
+
                 showProductivityAnalytics();
+
+                break;
+
+            case 14:
+
+                showAcademicCrisisRadar();
+
                 break;
 
             case 0:
 
-                saveTasks(tasks);
+                persistence.saveTasks(tasks);
 
                 cout << "\nAll Tasks Saved Successfully!";
+
                 cout << "\nThank You for Using Smart Study OS!\n";
 
                 break;
 
             default:
+
                 cout << "\nInvalid Choice! Please Try Again.\n";
         }
 
     } while (choice != 0);
 
     return 0;
-} 
+}

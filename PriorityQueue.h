@@ -3,6 +3,9 @@
 
 #include <iostream>
 #include <vector>
+#include <algorithm>
+#include <stdexcept>
+
 #include "Task.h"
 
 using namespace std;
@@ -11,19 +14,22 @@ class CustomPriorityQueue {
 
 private:
 
+    // Private Heap (Encapsulation)
     vector<Task> heap;
 
-    bool higherPriority(Task a, Task b) {
+    // Compare two tasks
+    bool higherPriority(const Task& a, const Task& b) const {
 
-        if (a.priority != b.priority)
-            return a.priority > b.priority;
+        if (a.getPriority() != b.getPriority())
+            return a.getPriority() > b.getPriority();
 
-        if (a.deadline != b.deadline)
-            return a.deadline < b.deadline;
+        if (a.getDeadline() != b.getDeadline())
+            return a.getDeadline() < b.getDeadline();
 
-        return a.id < b.id;
+        return a.getId() < b.getId();
     }
 
+    // Heapify Up
     void heapifyUp(int index) {
 
         while (index > 0) {
@@ -42,9 +48,10 @@ private:
         }
     }
 
+    // Heapify Down
     void heapifyDown(int index) {
 
-        int size = heap.size();
+        int size = static_cast<int>(heap.size());
 
         while (true) {
 
@@ -79,37 +86,65 @@ private:
 
 public:
 
-    void push(Task t) {
+    // Insert Task
+    void push(const Task& t) {
 
         heap.push_back(t);
 
-        heapifyUp(heap.size() - 1);
+        heapifyUp(static_cast<int>(heap.size()) - 1);
     }
 
-    bool empty() {
+    // Check Empty
+    bool empty() const {
         return heap.empty();
     }
 
-    Task top() {
+    // Get Heap Size
+    int size() const {
+        return static_cast<int>(heap.size());
+    }
+
+    // Get Highest Priority Task
+    Task top() const {
+
+        if (empty()) {
+            throw runtime_error("Priority Queue is empty!");
+        }
+
         return heap[0];
     }
 
+    // Remove Highest Priority Task
     Task pop() {
 
+        if (empty()) {
+            throw runtime_error("Priority Queue is empty!");
+        }
+
         Task result = heap[0];
+
+        if (heap.size() == 1) {
+            heap.pop_back();
+            return result;
+        }
 
         heap[0] = heap.back();
 
         heap.pop_back();
 
-        if (!heap.empty())
-            heapifyDown(0);
+        heapifyDown(0);
 
         return result;
     }
 
+    // Clear Heap
     void clear() {
         heap.clear();
+    }
+
+    // Destructor
+    ~CustomPriorityQueue() {
+        clear();
     }
 };
 

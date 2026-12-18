@@ -1,0 +1,5 @@
+*.exe
+tempCodeRunnerFile.cpp
+Smart study OS/
+node_modules/
+.env

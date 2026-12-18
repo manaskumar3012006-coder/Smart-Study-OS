@@ -7,55 +7,86 @@
 
 using namespace std;
 
-void merge(vector<Task>& tasks, int left, int mid, int right) {
+class Sorting {
 
-    vector<Task> temp;
-
-    int i = left;
-    int j = mid + 1;
+private:
 
     // Merge two sorted parts
-    while (i <= mid && j <= right) {
+    void merge(vector<Task>& tasks, int left, int mid, int right) {
 
-        if (tasks[i].deadline <= tasks[j].deadline) {
+        vector<Task> temp;
+
+        int i = left;
+        int j = mid + 1;
+
+        // Compare and merge
+        while (i <= mid && j <= right) {
+
+            if (tasks[i].getDeadline() <= tasks[j].getDeadline()) {
+
+                temp.push_back(tasks[i]);
+                i++;
+            }
+            else {
+
+                temp.push_back(tasks[j]);
+                j++;
+            }
+        }
+
+        // Copy remaining elements
+        while (i <= mid) {
+
             temp.push_back(tasks[i]);
             i++;
         }
-        else {
+
+        while (j <= right) {
+
             temp.push_back(tasks[j]);
             j++;
         }
+
+        // Copy back to original vector
+        for (int k = 0; k < static_cast<int>(temp.size()); k++) {
+
+            tasks[left + k] = temp[k];
+        }
     }
 
-    // Copy remaining elements
-    while (i <= mid) {
-        temp.push_back(tasks[i]);
-        i++;
+public:
+
+    // Merge Sort Algorithm
+    void mergeSort(vector<Task>& tasks, int left, int right) {
+
+        if (left >= right)
+            return;
+
+        int mid = left + (right - left) / 2;
+
+        mergeSort(tasks, left, mid);
+
+        mergeSort(tasks, mid + 1, right);
+
+        merge(tasks, left, mid, right);
     }
 
-    while (j <= right) {
-        temp.push_back(tasks[j]);
-        j++;
+    // Sort all tasks by deadline
+    void sortByDeadline(vector<Task>& tasks) {
+
+        if (tasks.empty()) {
+            cout << "\nNo Tasks Available for Sorting!\n";
+            return;
+        }
+
+        mergeSort(tasks, 0, static_cast<int>(tasks.size()) - 1);
+
+        cout << "\nTasks Sorted Successfully by Deadline!\n";
     }
 
-    // Copy back to original vector
-    for (int k = 0; k < temp.size(); k++) {
-        tasks[left + k] = temp[k];
-    }
-}
+    // Destructor
+    ~Sorting() {}
 
-void mergeSort(vector<Task>& tasks, int left, int right) {
-
-    if (left >= right)
-        return;
-
-    int mid = left + (right - left) / 2;
-
-    mergeSort(tasks, left, mid);
-
-    mergeSort(tasks, mid + 1, right);
-
-    merge(tasks, left, mid, right);
-}
+};
 
 #endif
